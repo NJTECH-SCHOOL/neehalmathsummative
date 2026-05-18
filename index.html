@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Spacecraft Model</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #020208;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        #info-legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #f1f5f9;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 280px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+        h2 {
+            margin: 0 0 12px 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #f8fafc;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+            padding-bottom: 8px;
+        }
+        .legend-item {
+            margin-bottom: 10px;
+        }
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+        .legend-title {
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .white-gold {
+            background: #f1f5f9;
+        }
+        .steel-orange {
+            background: #475569;
+        }
+        .crimson-red {
+            background: #9f1239;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="info-legend">
+        <h2>Spacecraft Systems Legend</h2>
+        <div class="legend-item">
+            <div class="legend-title">
+                <span class="dot white-gold"></span>
+                <span>Command</span>
+            </div>
+        </div>
+        <div class="legend-item">
+            <div class="legend-title">
+                <span class="dot steel-orange"></span>
+                <span>Boosters (Cylinders)</span>
+            </div>
+        </div>
+        <div class="legend-item">
+            <div class="legend-title">
+                <span class="dot crimson-red"></span>
+                <span>Lasers (Prisms)</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x020208, 0.005);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(25, 18, 40);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 150;
+        controls.minDistance = 12;
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1.3);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
+        dirLight1.position.set(30, 40, 20);
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0x3b82f6, 1.0);
+        dirLight2.position.set(-30, -20, -20);
+        scene.add(dirLight2);
+
+        const shipGroup = new THREE.Group();
+        scene.add(shipGroup);
+
+        const mats = {
+            habitatHull: new THREE.MeshStandardMaterial({
+                color: 0xf1f5f9,
+                roughness: 0.6,
+                metalness: 0.1
+            }),
+            goldBand: new THREE.MeshStandardMaterial({
+                color: 0xd97706,
+                roughness: 0.2,
+                metalness: 0.8
+            }),
+            boosterHull: new THREE.MeshStandardMaterial({
+                color: 0x475569,
+                metalness: 0.8,
+                roughness: 0.2
+            }),
+            thrusterCone: new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                metalness: 0.9,
+                roughness: 0.1
+            }),
+            thrusterPlume: new THREE.MeshStandardMaterial({
+                color: 0xf97316,
+                roughness: 0.5,
+                metalness: 0.1
+            }),
+            laserBody: new THREE.MeshStandardMaterial({
+                color: 0x9f1239,
+                metalness: 0.8,
+                roughness: 0.3
+            }),
+            laserEmitter: new THREE.MeshStandardMaterial({
+                color: 0xef4444,
+                roughness: 0.5,
+                metalness: 0.1
+            })
+        };
+
+        const commandRadius = 5.61;
+        const habitatGroup = new THREE.Group();
+
+        const mainSphere = new THREE.Mesh(new THREE.SphereGeometry(commandRadius, 32, 32), mats.habitatHull);
+        habitatGroup.add(mainSphere);
+
+        const centerBand = new THREE.Mesh(new THREE.CylinderGeometry(commandRadius * 1.02, commandRadius * 1.02, 1.0, 32), mats.goldBand);
+        centerBand.rotation.x = Math.PI / 2;
+        habitatGroup.add(centerBand);
+
+        const topBand = new THREE.Mesh(new THREE.TorusGeometry(commandRadius * 0.8, 0.2, 8, 32), mats.goldBand);
+        topBand.rotation.x = Math.PI / 2;
+        topBand.position.y = commandRadius * 0.5;
+        habitatGroup.add(topBand);
+
+        const bottomBand = new THREE.Mesh(new THREE.TorusGeometry(commandRadius * 0.8, 0.2, 8, 32), mats.goldBand);
+        bottomBand.rotation.x = Math.PI / 2;
+        bottomBand.position.y = -commandRadius * 0.5;
+        habitatGroup.add(bottomBand);
+
+        shipGroup.add(habitatGroup);
+
+        const nb = 11;
+        const boosterGeo = new THREE.CylinderGeometry(4, 4, 15, 16);
+        const coneGeo = new THREE.CylinderGeometry(4, 4.3, 2, 16);
+        const plumeGeo = new THREE.ConeGeometry(3.5, 6, 16);
+
+        for (let i = 0; i < nb; i++) {
+            const booster = new THREE.Group();
+            
+            const tube = new THREE.Mesh(boosterGeo, mats.boosterHull);
+            tube.rotation.x = Math.PI / 2;
+            booster.add(tube);
+
+            const nozzle = new THREE.Mesh(coneGeo, mats.thrusterCone);
+            nozzle.rotation.x = Math.PI / 2;
+            nozzle.position.z = -8;
+            booster.add(nozzle);
+
+            const plume = new THREE.Mesh(plumeGeo, mats.thrusterPlume);
+            plume.rotation.x = -Math.PI / 2;
+            plume.position.z = -12;
+            booster.add(plume);
+
+            const angle = (i / nb) * Math.PI * 2;
+            const dist = commandRadius + 4;
+            
+            booster.position.set(Math.cos(angle) * dist, Math.sin(angle) * dist, -10);
+            shipGroup.add(booster);
+        }
+
+        const nl = 5;
+        const laserGeo = new THREE.BoxGeometry(3, 3, 8);
+        const emitterGeo = new THREE.CylinderGeometry(0.8, 0.8, 1, 16);
+
+        for (let i = 0; i < nl; i++) {
+            const laser = new THREE.Group();
+
+            const body = new THREE.Mesh(laserGeo, mats.laserBody);
+            laser.add(body);
+
+            const tip = new THREE.Mesh(emitterGeo, mats.laserEmitter);
+            tip.rotation.x = Math.PI / 2;
+            tip.position.z = 4.5;
+            laser.add(tip);
+
+            const angle = (i / nl) * Math.PI * 2;
+            const dist = commandRadius * 0.7;
+            const lx = Math.cos(angle) * dist;
+            const ly = Math.sin(angle) * dist;
+            const lz = commandRadius * 0.7;
+
+            laser.position.set(lx, ly, lz);
+            laser.lookAt(lx * 1.5, ly * 1.5, lz + 20);
+            shipGroup.add(laser);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            shipGroup.rotation.y += 0.002;
+            shipGroup.rotation.x = Math.sin(Date.now() * 0.0005) * 0.05;
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
